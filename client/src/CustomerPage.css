@@ -1,0 +1,90 @@
+.customer-page {
+  width: min(calc(100% - 32px), 720px);
+  margin: 48px auto;
+  padding: 36px;
+  border: 1px solid #e8edf3;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  color: #172554;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+
+.payment-header {
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e8edf3;
+}
+
+.business-name {
+  margin: 0 0 12px;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.payment-header h1 {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 36px);
+  letter-spacing: -0.03em;
+}
+
+.payment-header > p:last-child {
+  margin: 10px 0 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.payment-details {
+  margin-top: 26px;
+  padding: 22px;
+  border: 1px solid #dbe3ed;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.payment-details h2 {
+  margin: 0 0 18px;
+  font-size: 18px;
+}
+
+.payment-details dl {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+
+.payment-details dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.payment-details dt {
+  color: #64748b;
+}
+
+.payment-details dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.sms-notice {
+  margin: 22px 0 0;
+  padding: 16px 18px;
+  border-left: 3px solid #2563eb;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #334155;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .customer-page {
+    margin: 20px auto;
+    padding: 24px;
+  }
+}

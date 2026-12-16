@@ -1,0 +1,180 @@
+.review-page {
+  min-height: 100vh;
+  background: #111211;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px 15px;
+}
+
+.review-card {
+  width: 100%;
+  max-width: 510px;
+  background: #fff;
+  border-radius: 18px;
+  padding: 35px;
+  text-align: center;
+  box-shadow: 0 20px 60px #0005;
+}
+
+.review-brand {
+  margin-bottom: 32px;
+}
+
+.review-logo {
+  width: 55px;
+  height: 55px;
+  margin: auto;
+  border: 2px solid #c49a4a;
+  color: #c49a4a;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.review-brand h2 {
+  letter-spacing: 5px;
+  margin: 10px 0 3px;
+}
+
+.review-brand p {
+  color: #a17b36;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.review-heading span {
+  color: #a17b36;
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.review-heading h1,
+.thank-you h1 {
+  font-size: 27px;
+  margin: 14px 0;
+}
+
+.review-heading p {
+  color: #777;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+.review-card form {
+  margin-top: 30px;
+  text-align: left;
+}
+
+.review-card label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.rating-stars {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.rating-stars button {
+  background: none;
+  border: none;
+  padding: 4px;
+}
+
+.rating-label {
+  text-align: center;
+  color: #a17b36;
+  font-size: 12px;
+  margin: 8px 0 25px;
+}
+
+.review-card textarea {
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  padding: 13px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+  outline-color: #c49a4a;
+}
+
+.submit-review {
+  width: 100%;
+  margin-top: 17px;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #b58b40;
+  color: white;
+  font-weight: 700;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.referral-message {
+  background: #f8f5ee;
+  margin-top: 28px;
+  padding: 20px 12px;
+  border-radius: 10px;
+  color: #a17b36;
+}
+
+.referral-message h3 {
+  font-size: 16px;
+  color: #222;
+}
+
+.referral-message p {
+  color: #777;
+  font-size: 12px;
+}
+
+.referral-message strong {
+  font-size: 14px;
+}
+
+.thank-you {
+  padding: 25px 5px;
+  color: #b58b40;
+}
+
+.thank-you p {
+  color: #777;
+  font-size: 13px;
+}
+
+.thank-you strong {
+  display: block;
+  margin-top: 25px;
+  color: #a17b36;
+}
+
+.review-card footer {
+  border-top: 1px solid #eee;
+  margin-top: 25px;
+  padding-top: 20px;
+  color: #999;
+  font-size: 9px;
+  line-height: 2;
+  letter-spacing: 1px;
+}
+
+@media (max-width: 480px) {
+  .review-card {
+    padding: 25px 18px;
+  }
+
+  .rating-stars {
+    gap: 7px;
+  }
+}
