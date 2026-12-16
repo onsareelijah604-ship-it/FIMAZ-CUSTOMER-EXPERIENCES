@@ -249,6 +249,6 @@ app.get('/api/sms-history', async (req, res) => {
     });
   }
 });
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`FIMAZ server running on port ${PORT}`);
 });
