@@ -383,7 +383,7 @@ app.post('/api/payments/stk-push', async (req, res) => {
     );
 
     const result = await stkResponse.json();
-
+console.log('Safaricom STK response:', stkResponse.status, result);
     if (!stkResponse.ok || result.ResponseCode !== '0') {
       return res.status(400).json({
         ok: false,
