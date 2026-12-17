@@ -327,7 +327,23 @@ async function getDarajaToken() {
 
   return data.access_token;
 }
+app.get('/api/debug/daraja-auth', async (req, res) => {
+  try {
+    await getDarajaToken();
 
+    res.json({
+      ok: true,
+      message: 'Safaricom Sandbox authentication successful.'
+    });
+  } catch (error) {
+    console.error('Daraja authentication test:', error.message);
+
+    res.status(400).json({
+      ok: false,
+      message: error.message
+    });
+  }
+});
 // 1. SEND STK PUSH
 app.post('/api/payments/stk-push', async (req, res) => {
   try {
