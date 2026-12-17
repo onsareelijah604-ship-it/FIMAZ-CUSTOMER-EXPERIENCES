@@ -321,8 +321,21 @@ async function getDarajaToken() {
 
   const data = await response.json();
 
+  console.log('Daraja OAuth response:', {
+    status: response.status,
+    tokenReceived: Boolean(data.access_token),
+    tokenType: data.token_type,
+    expiresIn: data.expires_in,
+    error: data.error,
+    errorDescription: data.error_description
+  });
+
   if (!response.ok || !data.access_token) {
-    throw new Error('Unable to authenticate with Safaricom.');
+    throw new Error(
+      data.error_description ||
+      data.error ||
+      'Unable to authenticate with Safaricom.'
+    );
   }
 
   return data.access_token;
