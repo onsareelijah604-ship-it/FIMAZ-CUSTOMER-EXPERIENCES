@@ -415,8 +415,50 @@ app.post('/api/payments/stk-push', async (req, res) => {
     });
   }
 });
+async function verifyStkPaymentWithSafaricom(checkoutId) {
+  const shortcode = process.env.DARAJA_STK_SHORTCODE;
+  const passkey = process.env.DARAJA_PASSKEY;
 
+  if (!shortcode || !passkey) {
+    throw new Error('STK verification credentials are missing.');
+  }
+
+  const token = await getDarajaToken();
+  const timestamp = getStkTimestamp();
+
+  const password = Buffer
+    .from(`${shortcode}${passkey}${timestamp}`)
+    .toString('base64');
+
+  const response = await fetch(
+    `${darajaBaseUrl}/mpesa/stkpushquery/v1/query`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutId
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.errorMessage || 'Safaricom payment verification failed.'
+    );
+  }
+
+  return data;
+}
 // 2. RECEIVE SAFARICOM PAYMENT CALLBACK
+
 app.post('/api/payments/stk-callback', async (req, res) => {
   try {
     const callback = req.body?.Body?.stkCallback;
@@ -429,7 +471,6 @@ app.post('/api/payments/stk-callback', async (req, res) => {
     }
 
     const checkoutId = callback.CheckoutRequestID;
-    const resultCode = Number(callback.ResultCode);
 
     const { data: pending, error: lookupError } = await supabase
       .from('stk_push_requests')
@@ -439,24 +480,15 @@ app.post('/api/payments/stk-callback', async (req, res) => {
 
     if (lookupError) throw lookupError;
 
-    if (!pending) {
-      console.error('Unknown STK callback:', checkoutId);
-
+    if (!pending || pending.status !== 'pending') {
       return res.json({
         ResultCode: 0,
-        ResultDesc: 'Accepted'
+        ResultDesc: 'Already received or processed'
       });
     }
 
-    if (pending.status !== 'pending') {
-      return res.json({
-        ResultCode: 0,
-        ResultDesc: 'Already processed'
-      });
-    }
-
-    // Failed, cancelled or incomplete payment
-    if (resultCode !== 0) {
+    // Safaricom reports an unsuccessful or cancelled payment.
+    if (Number(callback.ResultCode) !== 0) {
       await supabase
         .from('stk_push_requests')
         .update({ status: 'failed' })
@@ -469,7 +501,46 @@ app.post('/api/payments/stk-callback', async (req, res) => {
       });
     }
 
-    // Claim the request to prevent duplicate SMS
+    // Independently verify successful payment with Safaricom.
+    const verification =
+      await verifyStkPaymentWithSafaricom(checkoutId);
+
+    if (String(verification.ResultCode) !== '0') {
+      console.error('Payment not verified:', checkoutId);
+
+      await supabase
+        .from('stk_push_requests')
+        .update({ status: 'failed' })
+        .eq('checkout_request_id', checkoutId)
+        .eq('status', 'pending');
+
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Payment not verified'
+      });
+    }
+
+    // Check the verified amount against the original request.
+    const callbackItems =
+      callback.CallbackMetadata?.Item || [];
+
+    const callbackAmount = callbackItems.find(
+      item => item.Name === 'Amount'
+    )?.Value;
+
+    if (
+      callbackAmount === undefined ||
+      Number(callbackAmount) !== Number(pending.amount)
+    ) {
+      console.error('Payment amount mismatch:', checkoutId);
+
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Payment amount mismatch'
+      });
+    }
+
+    // Claim the request to prevent duplicate SMS.
     const { data: claimed, error: claimError } = await supabase
       .from('stk_push_requests')
       .update({ status: 'processing' })
@@ -495,7 +566,7 @@ app.post('/api/payments/stk-callback', async (req, res) => {
 
       return res.json({
         ResultCode: 0,
-        ResultDesc: 'Payment accepted; SMS service unavailable'
+        ResultDesc: 'SMS service unavailable'
       });
     }
 
@@ -523,7 +594,7 @@ app.post('/api/payments/stk-callback', async (req, res) => {
         .eq('checkout_request_id', checkoutId);
 
     } catch (smsError) {
-      console.error('STK thank-you SMS error:', smsError.message);
+      console.error('Thank-you SMS error:', smsError.message);
 
       await supabase
         .from('stk_push_requests')
@@ -541,7 +612,7 @@ app.post('/api/payments/stk-callback', async (req, res) => {
 
     return res.status(500).json({
       ResultCode: 1,
-      ResultDesc: 'Callback processing failed'
+      ResultDesc: 'Callback verification failed'
     });
   }
 });
