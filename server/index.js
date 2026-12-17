@@ -249,6 +249,336 @@ app.get('/api/sms-history', async (req, res) => {
     });
   }
 });
+// ========================================
+// FIMAZ M-PESA STK PUSH
+// ========================================
+
+function getStkTimestamp() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    parts.map(part => [part.type, part.value])
+  );
+
+  return `${values.year}${values.month}${values.day}${values.hour}${values.minute}${values.second}`;
+}
+
+function normalizeStkPhone(phone) {
+  let number = String(phone).replace(/\D/g, '');
+
+  if (number.startsWith('0')) {
+    number = '254' + number.slice(1);
+  }
+
+  if (!/^254[17]\d{8}$/.test(number)) {
+    throw new Error('Enter a valid Kenyan M-Pesa number.');
+  }
+
+  return number;
+}
+
+const darajaBaseUrl =
+  process.env.DARAJA_ENV === 'production'
+    ? 'https://api.safaricom.co.ke'
+    : 'https://sandbox.safaricom.co.ke';
+
+async function getDarajaToken() {
+  const key = process.env.DARAJA_CONSUMER_KEY;
+  const secret = process.env.DARAJA_CONSUMER_SECRET;
+
+  if (!key || !secret) {
+    throw new Error('Daraja credentials are missing.');
+  }
+
+  const credentials = Buffer
+    .from(`${key}:${secret}`)
+    .toString('base64');
+
+  const response = await fetch(
+    `${darajaBaseUrl}/oauth/v1/generate?grant_type=client_credentials`,
+    {
+      headers: {
+        Authorization: `Basic ${credentials}`
+      }
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.access_token) {
+    throw new Error('Unable to authenticate with Safaricom.');
+  }
+
+  return data.access_token;
+}
+
+// 1. SEND STK PUSH
+app.post('/api/payments/stk-push', async (req, res) => {
+  try {
+    const { phone, amount } = req.body;
+
+    const customerPhone = normalizeStkPhone(phone);
+    const paymentAmount = Number(amount);
+
+    if (!Number.isSafeInteger(paymentAmount) || paymentAmount < 1) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Enter a valid whole-number payment amount.'
+      });
+    }
+
+    const shortcode = process.env.DARAJA_STK_SHORTCODE;
+    const passkey = process.env.DARAJA_PASSKEY;
+
+    if (!shortcode || !passkey) {
+      throw new Error('STK shortcode or passkey is missing.');
+    }
+
+    const token = await getDarajaToken();
+    const timestamp = getStkTimestamp();
+
+    const password = Buffer
+      .from(`${shortcode}${passkey}${timestamp}`)
+      .toString('base64');
+
+    const stkResponse = await fetch(
+      `${darajaBaseUrl}/mpesa/stkpush/v1/processrequest`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          BusinessShortCode: shortcode,
+          Password: password,
+          Timestamp: timestamp,
+          TransactionType: 'CustomerPayBillOnline',
+          Amount: paymentAmount,
+          PartyA: customerPhone,
+          PartyB: shortcode,
+          PhoneNumber: customerPhone,
+          CallBackURL:
+            'https://fimaz-backend.onrender.com/api/payments/stk-callback',
+          AccountReference: 'FIMAZ',
+          TransactionDesc: 'FIMAZ service payment'
+        })
+      }
+    );
+
+    const result = await stkResponse.json();
+
+    if (!stkResponse.ok || result.ResponseCode !== '0') {
+      return res.status(400).json({
+        ok: false,
+        message: result.errorMessage ||
+          result.ResponseDescription ||
+          'Safaricom could not initiate the payment.'
+      });
+    }
+
+    const { error: saveError } = await supabase
+      .from('stk_push_requests')
+      .insert([{
+        checkout_request_id: result.CheckoutRequestID,
+        phone: customerPhone,
+        amount: paymentAmount,
+        status: 'pending'
+      }]);
+
+    if (saveError) {
+      console.error('STK request save error:', saveError.message);
+      throw new Error('Unable to save the pending STK request.');
+    }
+
+    return res.json({
+      ok: true,
+      message: 'Payment prompt sent. Check your phone and enter your M-Pesa PIN.',
+      checkout_request_id: result.CheckoutRequestID
+    });
+
+  } catch (error) {
+    console.error('STK Push error:', error.message);
+
+    return res.status(500).json({
+      ok: false,
+      message: error.message || 'Unable to initiate payment.'
+    });
+  }
+});
+
+// 2. RECEIVE SAFARICOM PAYMENT CALLBACK
+app.post('/api/payments/stk-callback', async (req, res) => {
+  try {
+    const callback = req.body?.Body?.stkCallback;
+
+    if (!callback?.CheckoutRequestID) {
+      return res.status(400).json({
+        ResultCode: 1,
+        ResultDesc: 'Invalid callback.'
+      });
+    }
+
+    const checkoutId = callback.CheckoutRequestID;
+    const resultCode = Number(callback.ResultCode);
+
+    const { data: pending, error: lookupError } = await supabase
+      .from('stk_push_requests')
+      .select('phone, amount, status')
+      .eq('checkout_request_id', checkoutId)
+      .maybeSingle();
+
+    if (lookupError) throw lookupError;
+
+    if (!pending) {
+      console.error('Unknown STK callback:', checkoutId);
+
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Accepted'
+      });
+    }
+
+    if (pending.status !== 'pending') {
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Already processed'
+      });
+    }
+
+    // Failed, cancelled or incomplete payment
+    if (resultCode !== 0) {
+      await supabase
+        .from('stk_push_requests')
+        .update({ status: 'failed' })
+        .eq('checkout_request_id', checkoutId)
+        .eq('status', 'pending');
+
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Payment failure recorded'
+      });
+    }
+
+    // Claim the request to prevent duplicate SMS
+    const { data: claimed, error: claimError } = await supabase
+      .from('stk_push_requests')
+      .update({ status: 'processing' })
+      .eq('checkout_request_id', checkoutId)
+      .eq('status', 'pending')
+      .select('phone')
+      .maybeSingle();
+
+    if (claimError) throw claimError;
+
+    if (!claimed) {
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Already processed'
+      });
+    }
+
+    if (!africasTalking) {
+      await supabase
+        .from('stk_push_requests')
+        .update({ status: 'sms_failed' })
+        .eq('checkout_request_id', checkoutId);
+
+      return res.json({
+        ResultCode: 0,
+        ResultDesc: 'Payment accepted; SMS service unavailable'
+      });
+    }
+
+    const smsMessage =
+      'Thank you for your payment! FIMAZ KINYOZI appreciates your business. Karibu tena!';
+
+    try {
+      const smsResult = await africasTalking.SMS.send({
+        to: ['+' + claimed.phone],
+        message: smsMessage
+      });
+
+      const recipient =
+        smsResult?.SMSMessageData?.Recipients?.[0];
+
+      const sent =
+        recipient?.statusCode === 101 ||
+        recipient?.status === 'Success';
+
+      await supabase
+        .from('stk_push_requests')
+        .update({
+          status: sent ? 'sms_sent' : 'sms_failed'
+        })
+        .eq('checkout_request_id', checkoutId);
+
+    } catch (smsError) {
+      console.error('STK thank-you SMS error:', smsError.message);
+
+      await supabase
+        .from('stk_push_requests')
+        .update({ status: 'sms_failed' })
+        .eq('checkout_request_id', checkoutId);
+    }
+
+    return res.json({
+      ResultCode: 0,
+      ResultDesc: 'Accepted'
+    });
+
+  } catch (error) {
+    console.error('STK callback error:', error.message);
+
+    return res.status(500).json({
+      ResultCode: 1,
+      ResultDesc: 'Callback processing failed'
+    });
+  }
+});
+
+// 3. CHECK PAYMENT REQUEST STATUS
+app.get('/api/payments/stk-status/:checkoutId', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('stk_push_requests')
+      .select('status, amount')
+      .eq('checkout_request_id', req.params.checkoutId)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      return res.status(404).json({
+        ok: false,
+        message: 'Payment request not found.'
+      });
+    }
+
+    return res.json({
+      ok: true,
+      status: data.status,
+      amount: data.amount
+    });
+
+  } catch (error) {
+    console.error('STK status error:', error.message);
+
+    return res.status(500).json({
+      ok: false,
+      message: 'Unable to check payment status.'
+    });
+  }
+});
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`FIMAZ server running on port ${PORT}`);
 });
