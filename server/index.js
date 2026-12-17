@@ -18,7 +18,14 @@ const africasTalking =
         username: process.env.AT_USERNAME,
       })
     : null;
-
+app.get('/api/debug/daraja', (req, res) => {
+  res.json({
+    shortcodePresent: Boolean(process.env.DARAJA_STK_SHORTCODE),
+    passkeyPresent: Boolean(process.env.DARAJA_PASSKEY),
+    shortcodeLength: (process.env.DARAJA_STK_SHORTCODE || '').length,
+    passkeyLength: (process.env.DARAJA_PASSKEY || '').length
+  });
+});
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'fimaz-server' });
 });

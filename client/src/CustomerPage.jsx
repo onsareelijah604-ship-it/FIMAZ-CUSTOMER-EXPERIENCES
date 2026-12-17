@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { checkBackend } from "./api.js";
 import {
   LayoutDashboard, CreditCard, Star, MessageSquare,
-  Users, Settings, Bell, Search, ArrowUpRight,
+  Users, Settings, Bell, ArrowUpRight,
   CheckCircle2, Clock3, Smartphone, Send,
   Menu, X, ChevronRight
 } from "lucide-react";
@@ -27,9 +27,6 @@ export default function App() {
   const [active, setActive] = useState("Overview");
   const [mobileMenu, setMobileMenu] = useState(false);
 
-const [smsPhone, setSmsPhone] = useState("");
-const [smsLoading, setSmsLoading] = useState(false);
-const [smsStatus, setSmsStatus] = useState("");
 const [backendStatus, setBackendStatus] = useState("Checking backend...");
 
 useEffect(() => {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   LayoutDashboard, CreditCard, Star, MessageSquare,
-  Users, Settings, Bell, Search, ArrowUpRight,
+  Users, Settings, Bell, ArrowUpRight,
   CheckCircle2, Clock3, Smartphone, Send,
   Menu, X, ChevronRight
 } from "lucide-react";
