@@ -496,6 +496,16 @@ async function verifyStkPaymentWithSafaricom(checkoutId) {
 // 2. RECEIVE SAFARICOM PAYMENT CALLBACK
 
 app.post('/api/payments/stk-callback', async (req, res) => {
+
+  console.log('FIMAZ STK CALLBACK RECEIVED:', {
+    checkoutRequestId:
+      req.body?.Body?.stkCallback?.CheckoutRequestID,
+    resultCode:
+      req.body?.Body?.stkCallback?.ResultCode,
+    resultDescription:
+      req.body?.Body?.stkCallback?.ResultDesc
+  });
+
   try {
     const callback = req.body?.Body?.stkCallback;
 
