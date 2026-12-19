@@ -319,16 +319,12 @@ async function getDarajaToken() {
     }
   );
 
-  const data = await response.json();
+ const data = await response.json();
 
-  console.log('Daraja OAuth response:', {
-    status: response.status,
-    tokenReceived: Boolean(data.access_token),
-    tokenType: data.token_type,
-    expiresIn: data.expires_in,
-    error: data.error,
-    errorDescription: data.error_description
-  });
+console.log('FIMAZ STK QUERY HTTP STATUS:', response.status);
+console.log('FIMAZ STK QUERY RESPONSE:', data);
+
+
 
   if (!response.ok || !data.access_token) {
     throw new Error(
