@@ -548,8 +548,12 @@ app.post('/api/payments/stk-callback', async (req, res) => {
     }
 
     // Independently verify successful payment with Safaricom.
-    const verification =
-      await verifyStkPaymentWithSafaricom(checkoutId);
+    console.log('FIMAZ: Starting Safaricom payment verification:', checkoutId);
+
+const verification =
+  await verifyStkPaymentWithSafaricom(checkoutId);
+
+console.log('FIMAZ: Safaricom verification response:', verification);
 
     if (String(verification.ResultCode) !== '0') {
       console.error('Payment not verified:', checkoutId);
