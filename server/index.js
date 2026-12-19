@@ -574,7 +574,9 @@ console.log('FIMAZ: Safaricom verification response:', verification);
     const callbackAmount = callbackItems.find(
       item => item.Name === 'Amount'
     )?.Value;
-
+console.log('FIMAZ CALLBACK AMOUNT:', callbackAmount);
+console.log('FIMAZ REQUESTED AMOUNT:', pending.amount);
+console.log('FIMAZ CALLBACK METADATA:', callbackItems);
     if (
       callbackAmount === undefined ||
       Number(callbackAmount) !== Number(pending.amount)
