@@ -318,7 +318,8 @@ async function getDarajaToken() {
       }
     }
   );
-
+console.log('FIMAZ QUERY FINAL URL:', response.url);
+console.log('FIMAZ QUERY REDIRECTED:', response.redirected);
  const data = await response.json();
 
 console.log('FIMAZ STK QUERY HTTP STATUS:', response.status);
