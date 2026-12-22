@@ -598,22 +598,31 @@ console.log('FIMAZ CALLBACK METADATA:', callbackItems);
     }
 
     // Claim the request to prevent duplicate SMS.
-    const { data: claimed, error: claimError } = await supabase
-      .from('stk_push_requests')
-      .update({ status: 'processing' })
-      .eq('checkout_request_id', checkoutId)
-      .eq('status', 'pending')
-      .select('phone')
-      .maybeSingle();
+    console.log('FIMAZ: Attempting to claim STK request:', checkoutId);
 
-    if (claimError) throw claimError;
+const { data: claimed, error: claimError } = await supabase
+  .from('stk_push_requests')
+  .update({ status: 'processing' })
+  .eq('checkout_request_id', checkoutId)
+  .eq('status', 'pending')
+  .select('phone')
+  .maybeSingle();
 
-    if (!claimed) {
-      return res.json({
-        ResultCode: 0,
-        ResultDesc: 'Already processed'
-      });
-    }
+console.log('FIMAZ: Claim update result:', {
+  claimed: Boolean(claimed),
+  phone: claimed?.phone,
+  error: claimError?.message
+});
+
+if (claimError) throw claimError;
+
+if (!claimed) {
+  console.log('FIMAZ: No pending STK request was claimed:', checkoutId);
+  return res.json({
+    ResultCode: 0,
+    ResultDesc: 'Already processed'
+  });
+}
 
     if (!africasTalking) {
       await supabase
