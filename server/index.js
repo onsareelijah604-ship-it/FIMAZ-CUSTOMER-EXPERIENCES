@@ -480,15 +480,23 @@ async function verifyStkPaymentWithSafaricom(checkoutId) {
     }
   );
 
-  const data = await response.json();
+  console.log('FIMAZ ACTUAL QUERY URL:', response.url);
+console.log('FIMAZ ACTUAL QUERY STATUS:', response.status);
 
-  if (!response.ok) {
-    throw new Error(
-      data.errorMessage || 'Safaricom payment verification failed.'
-    );
-  }
+const data = await response.json();
 
-  return data;
+console.log('FIMAZ ACTUAL QUERY BODY:', data);
+
+if (!response.ok) {
+  throw new Error(
+    data.errorMessage ||
+    data.error ||
+    data.error_description ||
+    `Safaricom query failed with HTTP ${response.status}`
+  );
+}
+
+return data;
 }
 // 2. RECEIVE SAFARICOM PAYMENT CALLBACK
 
