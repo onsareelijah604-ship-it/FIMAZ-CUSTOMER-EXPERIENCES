@@ -641,23 +641,40 @@ if (!claimed) {
 
     try {
       const smsResult = await africasTalking.SMS.send({
-        to: ['+' + claimed.phone],
-        message: smsMessage
-      });
+  to: ['+' + claimed.phone],
+  message: smsMessage
+});
 
-      const recipient =
-        smsResult?.SMSMessageData?.Recipients?.[0];
+console.log('FIMAZ: Africa Talking SMS response:', JSON.stringify(smsResult));
 
-      const sent =
-        recipient?.statusCode === 101 ||
-        recipient?.status === 'Success';
+const recipient =
+  smsResult?.SMSMessageData?.Recipients?.[0];
 
-      await supabase
-        .from('stk_push_requests')
-        .update({
-          status: sent ? 'sms_sent' : 'sms_failed'
-        })
-        .eq('checkout_request_id', checkoutId);
+console.log('FIMAZ: SMS recipient result:', recipient);
+
+const sent =
+  recipient?.statusCode === 101 ||
+  recipient?.status === 'Success';
+
+console.log('FIMAZ: SMS delivery decision:', {
+  phone: claimed.phone,
+  statusCode: recipient?.statusCode,
+  recipientStatus: recipient?.status,
+  sent
+});
+
+const { error: smsUpdateError } = await supabase
+  .from('stk_push_requests')
+  .update({
+    status: sent ? 'sms_sent' : 'sms_failed'
+  })
+  .eq('checkout_request_id', checkoutId);
+
+if (smsUpdateError) {
+  console.error('FIMAZ: SMS status update error:', smsUpdateError.message);
+  throw smsUpdateError;
+}
+
 
     } catch (smsError) {
       console.error('Thank-you SMS error:', smsError.message);
